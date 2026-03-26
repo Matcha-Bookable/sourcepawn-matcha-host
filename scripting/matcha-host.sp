@@ -26,8 +26,11 @@ int g_iConfigCount = 0; // Track number of configs loaded
 
 ArrayList g_arrayBanlist; // Storing the list of banned players in the bookable
 
+bool g_PingTestTimer = false;
+
 public void OnPluginStart() {
     RegConsoleCmd("sm_host", Command_Host, "Allow host to access the host tool");
+    RegConsoleCmd("sm_votemenu", Command_VoteMenu, "deprecated warning for votemenu");
 
     g_arrayBanlist = new ArrayList(ByteCountToCells(MAX_AUTHID_LENGTH));
     
@@ -39,6 +42,13 @@ public void OnPluginStart() {
 
 public void OnMapStart() {
     g_boolConfigCD = false; // timer doesn't carry over
+}
+
+public Action Command_VoteMenu(int client, int args) { // Warning
+    MC_PrintToChat(client, "This command is deprecated, please use {red}!host{default} instead.");
+    // Return the current host
+    PrintToChat(client, "The current host of the bookable is %s.", g_charHostName);
+    return Plugin_Handled;
 }
 
 void ParseKV() {
@@ -89,6 +99,18 @@ void ParseKV() {
     delete kv;
 }
 
+bool isClientHost(int client) {
+    char auth[MAX_AUTHID_LENGTH];
+    GetClientAuthId(client, AuthId_Steam2, auth, sizeof(auth));
+
+    if (!StrEqual(auth, g_charHost)) { // if not the host
+        return false;
+    }
+    else {
+        return true;
+    }
+}
+
 public void OnClientAuthorized(int client, const char[] auth) {
     // Cannot kick the player from this event, mp_tournament_restart triggers for some reason (???)
 }
@@ -124,16 +146,17 @@ public void Timer_HostIntroduction(Handle timer, int client) {
     MC_PrintToChat(client, "{red}[Matcha]{default} You are the host, you may use !host to access the host panel.");
 }
 
+public void Timer_PingTestWait(Handle timer, int client) {
+    g_PingTestTimer = false;
+}
+
 public Action Command_Host(int client, int args) {
     if (!IsRealPlayer(client)) { // Make sure the client is legit
         ReplyToCommand(client, "[SM] Unknown client");
         return Plugin_Handled;
     } 
 
-    char auth[MAX_AUTHID_LENGTH];
-    GetClientAuthId(client, AuthId_Steam2, auth, sizeof(auth));
-
-    if (!StrEqual(auth, g_charHost)) { // if not the host
+    if (!isClientHost(client)) {
         ReplyToCommand(client, "[SM] %s is the current host of the bookable.", g_charHostName);
         return Plugin_Handled;
     }
@@ -142,6 +165,7 @@ public Action Command_Host(int client, int args) {
 
     return Plugin_Handled;
 }
+
 
 public void ShowHostMenu(int client)
 {
@@ -154,7 +178,7 @@ public void ShowHostMenu(int client)
     menu.AddItem("", "", ITEMDRAW_SPACER);
     menu.AddItem("2", "Change map"); // Change map
     menu.AddItem("3", "Change config"); // Change config
-    menu.AddItem("4", "Cancel vote"); // Cancel vote (likely to be replaced with ping test in the future)
+    menu.AddItem("4", "Ping test"); // Ping test (might create a sub-category for additional tools e.g. change winlimit) 
     menu.AddItem("", "", ITEMDRAW_SPACER);
     menu.AddItem("6", "Kick user"); // Kick user from the bookable
     menu.AddItem("7", "Ban user"); // Ban user from joining this bookable
@@ -175,7 +199,7 @@ public int MenuHandler_MainMenu(Menu menu, MenuAction action, int client, int se
                 
                 case(2): Tools_ChangeMap(client);
                 case(3): Tools_ChangeConfig(client);
-                case(4): Tools_CancelVote(client);
+                case(4): Tools_PingTest(client);
 
 				case(6): Tools_KickUser(client);
                 case(7): Tools_BanUser(client);
@@ -614,15 +638,17 @@ public Action Timer_ChangeConfig(Handle timer, DataPack pack) {
 }
 
 /*
-    ------------------ CANCEL VOTE ------------------
+    ------------------ Ping test ------------------
 */
 
-void Tools_CancelVote(int client) {
-    if (IsVoteInProgress()) {
-        MC_PrintToChatAll("{green}[Matcha]{default} %s has cancelled the vote.", g_charHostName);
-        CancelVote();
+void Tools_PingTest(int client) {
+    // Add a 15 seconds timeout
+    if (!g_PingTestTimer) {
+        g_PingTestTimer = true;
+        ServerCommand("sm_ping");
+        CreateTimer(15.0, Timer_PingTestWait, _);
     }
     else {
-        MC_PrintToChat(client, "{red}[Matcha]{default} There are no on-going votes.");
+        MC_PrintToChat(client, "{red}[Matcha]{default} A ping test was recently performed, please wait before performing another one.");
     }
 }
