@@ -30,7 +30,10 @@ bool g_PingTestTimer = false;
 
 public void OnPluginStart() {
     RegConsoleCmd("sm_host", Command_Host, "Allow host to access the host tool");
+
+    // Deprecated
     RegConsoleCmd("sm_votemenu", Command_VoteMenu, "deprecated warning for votemenu");
+    RegConsoleCmd("sm_cfg", Command_VoteMenu, "deprecated warning for votemenu");
 
     g_arrayBanlist = new ArrayList(ByteCountToCells(MAX_AUTHID_LENGTH));
     
