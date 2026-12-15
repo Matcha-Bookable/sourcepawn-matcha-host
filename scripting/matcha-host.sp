@@ -15,7 +15,7 @@ public Plugin myinfo =
 char g_charHost[MAX_AUTHID_LENGTH] = ""; // For storing the host's SteamID
 char g_charHostName[MAX_NAME_LENGTH]; // For storing the host's name
 
-#define MAX_CONFIGS 32
+#define MAX_CONFIGS 128
 #define CONFIG_LEAGUE 0
 #define CONFIG_NAME 1 
 #define CONFIG_PATH 2
@@ -90,6 +90,8 @@ void ParseKV() {
                         strcopy(g_charConfigs[g_iConfigCount][CONFIG_NAME], 128, configName);
                         strcopy(g_charConfigs[g_iConfigCount][CONFIG_PATH], 128, configPath);
                         g_iConfigCount++;
+                    } else {
+                        LogError("[Matcha] MAX_CONFIGS (%d) reached, skipping config \"%s\" in \"%s\"", MAX_CONFIGS, configName, leagueName);
                     }
                     
                 } while (kv.GotoNextKey());
